@@ -6,11 +6,9 @@
 import numpy as np
 import pandas as pd
 from psychopy import prefs
-import psychtoolbox.audio
-prefs.hardware['audioDevice'] = [psychtoolbox.audio.get_devices()[-1]['DeviceName']] # type: ignore
-print(prefs.hardware['audioDevice'])
+prefs.hardware['audioDevice'] = ['HD-Audio Generic: ALC294 Analog (hw:1,0)','Headphones(Realtek(R) Audio)']
 from psychopy import core
-from psychopy.sound import backend_ptb, audioclip
+import psychopy.sound as sound
 from psychopy.visual import Window
 from psychopy.visual.circle import Circle
 from psychopy.visual.textbox2 import TextBox2
@@ -26,8 +24,7 @@ from sys import exit
 
 ## Counterbalancing
 
-# cb = np.random.choice([0,1], 2, replace=False) # Counterbalance index
-cb = np.array([1, 0])
+cb = np.random.choice([0,1], 2, replace=False) # Counterbalance index
 colors = np.array(["blue", "red"])[cb]
 kleuren = np.array(["BLAUW", "rood"])[cb]
 color_keys = np.array(["w", "d"]) # not indexed by cb to ensure counterbalancing
@@ -41,50 +38,15 @@ means = np.array([.026, .05]) # Difference from 0.5, so high red is 0.55, low
 stds = np.array([.033, .1]) # standard deviations of the color values
 low_high = np.array(["low", "high"]) # corresponding labels
 
-## Get experimenter input and create data file
 
-participant_id = input("ID: ")
-
-path = f"./02_data/data_NL_{participant_id}.csv"
-
-if participant_id == 'test':
-    test = True
-    if isfile(path):
-        remove(path)
-else:
-    test = False
-
-if isfile(path):
-    exit("Participant ID already in use.")
-
-df = pd.DataFrame(columns=["language", "subjects", "S", "R", "rt",
-                           "section", "block", "trial",
-                           "mean_values", "std_values",
-                           "mean", "std", "bias", "conf","confrt"])
-
-df.to_csv(path, header=True, index=False)
 
 ## Flags
 
-intro = True
-staircase = True
+intro = False
+staircase = False
+confidence_block = True
 main = False
 debrief = False
-
-## Numbers of blocks and trials
-
-if test is True:
-    nt_calibration = 64     # Number of trials in each staircase procedure block
-    nb_calibration = 2      # Minimum number of staircase procedure blocks
-    nt_testing = 1          # Number of trials in each testing block
-    nb_testing = 1          # Number of testing blocks
-else:
-    nt_introduction = 5     # Number of easy trials
-    nt_calibration = 64     # Number of trials in each staircase procedure
-    nb_calibration = 2      # Minimum number of staircase procedure blocks
-    nt_testing = 64         # Number of trials in each testing block
-    nb_testing = 15         # Number of testing blocks
-
 
 ## Create window
 
@@ -129,7 +91,7 @@ def waitClick(max_time = 50):
 font = 'Noto Sans'
 
 ## * Colors
-def sample_values(means, stds):
+def sample_value(means, stds):
     """Will result in RecursionError when means are outside of or too 
 close to 0 and 1, or when standard deviations are too high."""
     values = np.random.standard_normal((n_circles, len(means)))
@@ -137,11 +99,11 @@ close to 0 and 1, or when standard deviations are too high."""
     values = means + values * stds
     cutoff = np.any((values > 1) | (values < 0), axis=0)
     if any(cutoff):
-        values[:,cutoff] = sample_values(np.array(means)[cutoff], np.array(stds)[cutoff])
+        values[:,cutoff] = sample_value(np.array(means)[cutoff], np.array(stds)[cutoff])
     return values
 
 def sample(means, stds):
-    values = sample_values(means, stds)
+    values = sample_value(means, stds)
     return np.transpose(np.stack(
         [values, np.zeros((n_circles, len(means))), 1 - values]))
 
@@ -217,7 +179,7 @@ right_guide = TextBox2(win, f"{color_keys[1]} = {kleuren[1]}", color=colors[1],
 
 ## Trial functions
 
-def trial(color_values: list[float], stimulus_time: float = .16, 
+def trial(color_value: list[float], stimulus_time: float = .16, 
           timeout: float = 1.5):
     global color_keys
 
@@ -226,10 +188,11 @@ def trial(color_values: list[float], stimulus_time: float = .16,
 
     trial_clock.reset()
     kb.clock.reset()
+    kb.clearEvents()
 
     while trial_clock.getTime() < timeout:
         if trial_clock.getTime() < stimulus_time:
-            stim.colors = color_values
+            stim.colors = color_value
             stim.draw()
        
         win.flip()
@@ -250,12 +213,12 @@ def trial(color_values: list[float], stimulus_time: float = .16,
 
 feedback_duration = 0.2
 sample_rate = 48000
-low_tone = backend_ptb.AudioClip.sine(duration=feedback_duration / 2, freqHz=400)
-high_tone = backend_ptb.AudioClip.sine(duration=feedback_duration / 2, freqHz=800)
+low_tone = sound.audioclip.AudioClip.sine(duration = feedback_duration / 2, freqHz=400)
+high_tone = sound.audioclip.AudioClip.sine(duration = feedback_duration / 2, freqHz=800)
 correct_tone = low_tone + high_tone
 incorrect_tone = high_tone + low_tone
 
-snd = backend_ptb.SoundPTB(secs=feedback_duration, sampleRate=sample_rate)
+snd = sound.Sound(secs = feedback_duration, sampleRate = sample_rate, stereo = True)
 
 def auditory_feedback(correct):
     if correct:
@@ -269,11 +232,9 @@ def auditory_feedback(correct):
 
 ## Confidence rating
 
-def confidence_rating(stimuli = None, maxTime = np.inf):
+def confidence_rating(maxTime = np.inf):
     """Not the proper way to use the slider but it works"""
     slider.reset()
-    if stimuli is not None:
-        [stim.setAutoDraw(True) for stim in stimuli]
     slider.autoDraw = True
     win.flip()
     trial_clock.reset()
@@ -287,21 +248,96 @@ def confidence_rating(stimuli = None, maxTime = np.inf):
             slider.markerColor = 'red'
             win.flip()
             response = slider.markerPos
-            rt = trial_clock.getTime()    
+            rt = trial_clock.getTime()
             slider.autoDraw = False
-            if stimuli is not None:
-                [stim.setAutoDraw(False) for stim in stimuli]
             slider.markerColor = 'white'
             return response, rt
         elif len(escape) > 0:
             win.close()
             quit()
+            return 0
+
+## Get experimenter input and create data file
+
+def screen_input(question: str):
+    typed_text = ''
+    text_completed = False
+    question_box = TextBox2(win, question, letterHeight=0.05,
+                            units='norm', pos=(0, 0.25), font=font, 
+                            alignment='center', size=(None, 0.06))
+    finish_box = TextBox2(win, "Klik op ENTER om door te gaan.",
+                          letterHeight=0.05,units='norm', pos=(0, -0.25), 
+                          font=font, alignment='center', size=(None, 0.06))
+    show_text = TextBox2(win, typed_text, color='blue', letterHeight=0.05,
+                         units = 'norm', alignment='center', size=(None, 0.06))
+    question_box.draw()
+    finish_box.draw()
+    show_text.draw()
+    win.flip()
+    while not text_completed:
+        pressed=kb.waitKeys()
+        if pressed[-1].name == 'escape':
+            win.close()
+            core.quit()
+        elif pressed[-1].name == 'return':
+            text_completed = True
+        elif pressed[-1].name == 'space':
+            typed_text = typed_text + " "
+        elif pressed[-1].name == 'backspace':
+            typed_text = typed_text[:-1]
+        elif "num_" in pressed[-1].name:
+            typed_text = typed_text + pressed[-1].name.replace("num_", "")
+        else:
+            typed_text = typed_text + pressed[-1].name
+        show_text.text = typed_text
+
+        question_box.draw()
+        finish_box.draw()
+        show_text.draw()
+        win.flip()
+    return typed_text
+
+participant_id = screen_input("Participant ID:")
+
+path = f"../02_data/data_NL_{participant_id}.csv"
+
+if participant_id == 'test':
+    test = True
+    if isfile(path):
+        remove(path)
+else:
+    test = False
+
+if isfile(path):
+    exit("Participant ID already in use.")
+
+df = pd.DataFrame(columns=["language", "subjects", "S", "R", "rt",
+                           "section", "block", "trial",
+                           "mean_value", "std_values",
+                           "mean", "std", "bias", "conf","confrt"])
+
+df.to_csv(path, header=True, index=False)
+
+## Numbers of blocks and trials
+
+if test is True:
+    nt_calibration = 64     # Number of trials in each staircase procedure block
+    nb_calibration = 1      # Minimum number of staircase procedure blocks
+    nt_confidence = 15
+    nt_testing = 1          # Number of trials in each testing block
+    nb_testing = 1          # Number of testing blocks
+else:
+    nt_calibration = 64     # Number of trials in each staircase procedure
+    nb_calibration = 3      # Minimum number of staircase procedure blocks
+    nt_confidence = 64
+    nt_testing = 64         # Number of trials in each testing block
+    nb_testing = 15         # Number of testing blocks
 
 ## Introduction
 
 block_df = pd.DataFrame(columns=["language", "subjects", "S", "R", "rt",
                                  "section", "block", "trial",
-                                 "mean_values", "std_values",
+                                 "mean_value", "std_values",
                                  "mean", "std", "bias", "conf","confrt"])
 
 # Instruction Text Boxes
@@ -442,36 +478,29 @@ if intro == True:
 ## Practice staircase blocks
 
 lmlv_correct = np.array([])
-lmlv_correct_block = np.array([])
-lmlv_rt = np.array([])
-lmlv_rt_block = np.array([])
+block_lmlv_correct = np.array([])
 
 hmhv_correct = np.array([])
-hmhv_correct_block = np.array([])
-hmhv_rt = np.array([])
-hmhv_rt_block = np.array([])
+block_hmhv_correct = np.array([])
 
-block_d_ies = np.array([])
-
-lmlv_evaluate = False
-hmhv_evaluate = False
+block_d_acc = np.array([])
 
 n = 1
 
 matched = False
 
 if staircase:
-    conf_trial = False
     b = 0
     while b < nb_calibration:
         # Create dataframe:
-        block_df = pd.DataFrame(columns=["subjects", "S", "R", "rt",
+        block_df = pd.DataFrame(columns=["language", "subjects", "S", "R", "rt",
                                         "section", "block", "trial",
-                                        "mean_values", "std_values",
-                                        "mean", "std", "bias", "conf"])
+                                        "mean_value", "std_value","mean", "std",
+                                        "bias", "conf", "confrt"])
         # Fill dataframe with stimulus information:
         block_df["trial"] = list(range(nt_calibration))
         block_df["subjects"] = participant_id
+        block_df["language"] = "dutch"
         block_df["section"] = "staircase"
         block_df["block"] = b
         
@@ -493,15 +522,14 @@ if staircase:
         true_keys = color_keys[color_factor]
         S = block_df["S"] = colors[color_factor]
 
-        mean_values = block_df["mean_values"] = 0.5 + polarities * means[index[0]]
-        std_values = block_df["std_values"] = stds[index[1]]
+        mean_value = block_df["mean_value"] = 0.5 + polarities * means[index[0]]
+        std_value = block_df["std_value"] = stds[index[1]]
 
-        color_sample = sample(mean_values, std_values)
+        color_sample = sample(mean_value, std_value)
         correct = np.empty(nt_calibration)
 
         response = pd.Series()
         rt = pd.Series()
-        conf = pd.Series()
 
         fixation.autoDraw = True
         left_guide.autoDraw = True
@@ -516,61 +544,59 @@ if staircase:
 
             if response[t] == "NA":
                 # please respond in time
+                text2.text = "Je reactie was te laat.\n Probeer op tijd te " \
+                "reageren."
+                text2.draw()
+                win.flip()
                 auditory_feedback(False)
                 core.wait(1)
+                win.flip()
+                core.wait(0.6)
             else:
                 if lmlv[t]:
                     lmlv_correct = np.append(lmlv_correct, correct[t])[-32:]
-                    lmlv_correct_block = np.append(lmlv_correct_block, correct[t])
-                    lmlv_rt = np.append(lmlv_rt, rt[t] * 1000)[-32:]
-                    lmlv_rt_block = np.append(lmlv_rt_block, rt[t] * 1000)
-                    if np.sum(lmlv_correct) > 0:
-                        lmlv_ies = np.median(lmlv_rt) / np.mean(lmlv_correct)
-                        lmlv_evaluate = True
+                    block_lmlv_correct = np.append(block_lmlv_correct, correct[t])
+                    lmlv_acc = np.mean(lmlv_correct)
 
                 if hmhv[t]:
                     hmhv_correct = np.append(hmhv_correct, correct[t])[-32:]
-                    hmhv_correct_block = np.append(hmhv_correct_block, correct[t])
-                    hmhv_rt = np.append(hmhv_rt, rt[t] * 1000)[-32:]
-                    hmhv_rt_block = np.append(hmhv_rt_block, rt[t] * 1000)
-                    if np.sum(hmhv_correct) > 0:
-                        hmhv_ies = np.median(hmhv_rt) / np.mean(hmhv_correct)
-                        hmhv_evaluate = True
+                    block_hmhv_correct = np.append(block_hmhv_correct, correct[t])
+                    hmhv_acc = np.mean(hmhv_correct)
 
-                if lmlv_evaluate and hmhv_evaluate and (t + 1) % 16 == 0:
+                if (t + 1) % 16 == 0:
+                    # Check condition matching
                     d_means = means[1] - means[0]
-                    d_ies = lmlv_ies - hmhv_ies
-                    matched = abs(d_ies) < 10
-                    means[0] = max(0, min(means[1], 
-                                          means[0] + (1 / n**0.6) * (d_ies * (1 - matched) / 5000) * d_means))
+                    d_acc = hmhv_acc - lmlv_acc
+                    matched = abs(d_acc) < 2 / 32
+                    means[0] = max(0, min(means[1],
+                                          means[0] + (1 / n**0.6) * \
+                                            (d_acc * abs(d_acc) * (1 - matched)\
+                                             / 10) * d_means))
                     n += 1
-                    print("Lower Mean :", means[0], "IES :", d_ies, "matched :", matched)
+                    print("Lower Mean :", means[0], "D Acc:", d_acc, "matched :", matched)
+                    print(lmlv_correct)
+                    print(hmhv_correct)
 
-                if conf_trial and t > 5:
-                    core.wait(.6)
-                    conf[t] = confidence_rating()
-                    auditory_feedback(correct[t])
-                    core.wait(1)
-                else:
-                    conf[t] = pd.NA
-                    auditory_feedback(correct[t])
-                    core.wait(.6)
+                auditory_feedback(correct[t])
+                core.wait(0.6)
 
         block_df["R"] = response
         block_df["rt"] = rt
+        block_df["conf"] = "NA"
+        block_df["confrt"] = "NA"
         block_df.to_csv(path, mode = "a", header=False, index=False)
 
-        lmlv_ies_block = np.median(lmlv_rt_block) / np.mean(lmlv_correct_block)
-        hmhv_ies_block = np.median(hmhv_rt_block) / np.mean(hmhv_correct_block)
-        block_d_ies = np.append(block_d_ies, lmlv_ies_block - hmhv_ies_block)
+        block_lmlv_acc = np.mean(block_lmlv_correct)
+        block_hmhv_acc = np.mean(block_hmhv_correct)
+        block_d_acc = np.append(block_d_acc, block_lmlv_acc - block_hmhv_acc)
         
-        block_matched = abs(block_d_ies) < 10
-        print("Block IES Difference: ", block_d_ies)
+        block_matched = abs(block_d_acc) < 10
+        print("Block IES Difference: ", block_d_acc)
         
         lmlv_correct_block = np.array([])
         lmlv_rt_block = np.array([])
         hmhv_correct_block = np.array([])
-        hmhv_rt_block = np.array([])        
+        hmhv_rt_block = np.array([])
         
         fixation.autoDraw = False
         left_guide.autoDraw = False
@@ -584,25 +610,131 @@ if staircase:
         text2.text = f'''Gemiddeld aantal fouten voor {kleuren[1]} was: 
         {1 - np.mean(correct[S == colors[1]]):.0%}'''
 
-        text3.text = f'''{block_d_ies}'''
+        text3.text = f'''{block_d_acc}'''
 
         text1.draw()
         text2.draw()
         text3.draw()
         continue_text.draw()
         win.flip()
-        
-        if b == 5:
-            text1.text = 'In de volgende blokken willen we weten hoe zeker je' \
-            ' bent dat je de juiste keuze gemaakt hebt.'
-            text2.text = 'Na een aantal oefentrials'
-            continue
 
         if not block_matched and nb_calibration < 6:
             nb_calibration += 1
+        elif nb_calibration >= 6:
+            ## Something
+            text1.text = 'Haal de proefleider erbij om verder te gaan met het "\
+                "experiment.'
+            text2.text = f'D_ACC: {", ".join(block_d_acc)}'
+            text3.text = 'c, b, Esc'
+            text1.draw()
+            text2.draw()
+            text3.draw()
+            win.flip()
+            core.wait(5)
+            keys = kb.waitKeys(keyList=['c', 'b', 'escape'])
+            if keys[-1].name == "b":
+                nb_calibration += 1
+            elif keys[-1].name == "escape":
+                win.close()
+                core.quit()
         
         b += 1
         waitClick()
+
+## Practice confidence block
+
+if confidence_block:
+    # Create dataframe:
+    block_df = pd.DataFrame(columns=["language", "subjects", "S", "R", "rt",
+                                    "section", "block", "trial",
+                                    "mean_value", "std_value","mean", "std",
+                                    "bias", "conf", "confrt"])
+    # Fill dataframe with stimulus information:
+    block_df["trial"] = list(range(nt_confidence))
+    block_df["subjects"] = participant_id
+    block_df["language"] = "dutch"
+    block_df["section"] = "confidence_practice"
+    block_df["block"] = 0
+    
+    index_mean = np.random.binomial(1, 0.5, nt_confidence)
+    index_match = np.random.binomial(1, 0.8, nt_confidence)
+    index = np.array([index_mean,
+                        np.where(index_match, index_mean, 1 - index_mean)])
+
+    block_df["mean"] = low_high[index[0]]
+    block_df["std"] = low_high[index[1]]
+    block_df["bias"] = 0.5
+
+    # Sample stimulus type (red/blue) from a binomial
+    color_factor = np.random.binomial(1, 0.5, nt_confidence)
+    polarities = color_polarity[color_factor]
+    true_keys = color_keys[color_factor]
+    S = block_df["S"] = colors[color_factor]
+
+    mean_value = block_df["mean_value"] = 0.5 + polarities * means[index[0]]
+    std_value = block_df["std_value"] = stds[index[1]]
+
+    color_sample = sample(mean_value, std_value)
+    correct = np.empty(nt_confidence)
+
+    response = pd.Series()
+    rt = pd.Series()
+    conf = pd.Series()
+    confrt = pd.Series()
+
+    fixation.autoDraw = True
+    left_guide.autoDraw = True
+    right_guide.autoDraw = True
+    
+    win.flip()
+    core.wait(2)
+
+    for t in range(nt_confidence):
+        response[t], rt[t] = trial(color_sample[t])
+        correct[t] = (response[t] == S[t])
+        
+        if response[t] == "NA":
+            # please respond in time
+            text2.text = "Je reactie was te laat.\n Probeer op tijd te " \
+            "reageren."
+            text2.draw()
+            win.flip()
+            auditory_feedback(False)
+            core.wait(1)
+            win.flip()
+            core.wait(0.6)
+        else:
+            core.wait(0.6)
+            conf[t], confrt[t] = confidence_rating()
+            core.wait(1)
+
+    block_df["R"] = response
+    block_df["rt"] = rt
+    block_df["conf"] = conf
+    block_df["confrt"] = confrt
+    block_df.to_csv(path, mode = "a", header=False, index=False)
+    
+    fixation.autoDraw = False
+    left_guide.autoDraw = False
+    right_guide.autoDraw = False
+
+    # Block Summary
+
+    text1.text = f'''Gemiddeld aantal fouten voor {kleuren[0]} was: 
+    {1 - np.mean(correct[S == colors[0]]):.0%}'''
+        
+    text2.text = f'''Gemiddeld aantal fouten voor {kleuren[1]} was: 
+    {1 - np.mean(correct[S == colors[1]]):.0%}'''
+
+    text3.text = f'''{block_d_acc}'''
+
+    text1.draw()
+    text2.draw()
+    text3.draw()
+    continue_text.draw()
+    win.flip()
+
+
 
 ## Experimental blocks
 
@@ -612,7 +744,7 @@ if main:
         # Create dataframe:
         block_df = pd.DataFrame(columns=["subjects", "S", "R", "rt",
                                         "section", "block", "trial",
-                                        "mean_values", "std_values",
+                                        "mean_value", "std_values",
                                         "mean", "std", "bias", "conf"])
         # Fill dataframe with stimulus information:
         block_df["trial"] = list(range(nt_calibration))
@@ -632,10 +764,10 @@ if main:
         true_keys = color_keys[color_factor]
         S = block_df["S"] = colors[color_factor]
 
-        mean_values = block_df["mean_values"] = 0.5 + polarities * means[index[0]]
-        std_values = block_df["std_values"] = stds[index[1]]
+        mean_value = block_df["mean_values"] = 0.5 + polarities * means[index[0]]
+        std_value = block_df["std_values"] = stds[index[1]]
 
-        color_sample = sample(mean_values, std_values)
+        color_sample = sample(mean_value, std_value)
         correct = np.empty(nt_calibration)
 
         response = pd.Series()
