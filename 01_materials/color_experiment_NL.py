@@ -60,8 +60,10 @@ refresh_rate = 120 # Monitor refresh rate in Hz
 kb = Keyboard()
 global_clock = core.Clock()
 trial_clock = core.Clock()
-slider = Slider(win, ticks=(-1,1), labels=("Uncertain", "Certain"), 
-                startValue=0.5, markerColor="White")
+slider = Slider(win, ticks=(-100,0,100), granularity=1,
+                labels=("Zeker Onjuist", "Onzeker", "Zeker Juist"), 
+                startValue=0, markerColor="White", size=(1, 0.03), labelHeight=0.04, units="height")
+
 mouse = Mouse(visible=False)
 
 def waitClick(max_time = 50):
@@ -207,6 +209,7 @@ def trial(color_value: list[float], stimulus_time: float = .16,
             response = key_dict[pressed_key]
             rt = keys[-1].rt
             return response, rt
+
     return "NA", "Inf"
 
 ## Auditory feedback
@@ -234,28 +237,37 @@ def auditory_feedback(correct):
 
 def confidence_rating(maxTime = np.inf):
     """Not the proper way to use the slider but it works"""
+    mouse.setPos((0,0))
+    mouse.getRel()
     slider.reset()
+    newPos = 0
+    slider.markerPos = newPos
     slider.autoDraw = True
     win.flip()
     trial_clock.reset()
-    mouse.setPos((0,0))
+
     while trial_clock.getTime() < maxTime:
-        slider.markerPos = 2 * mouse.getPos()[0] / slider.validArea.width  # type: ignore
+        newPos += mouse.getRel()[0]
+        slider.markerPos = newPos
         escape = kb.getKeys(keyList = ['escape'])
         # type: ignore
         win.flip()
+
         if mouse.getPressed()[0]: # type: ignore
-            slider.markerColor = 'red'
-            win.flip()
             response = slider.markerPos
             rt = trial_clock.getTime()
+
             slider.autoDraw = False
             slider.markerColor = 'white'
+            win.flip()
+
             return response, rt
+        
         elif len(escape) > 0:
             win.close()
             quit()
-            return 0
+
+    return "NA", "Inf"
 
 ## Get experimenter input and create data file
 
