@@ -248,6 +248,7 @@ def confidence_rating(maxTime = np.inf):
 
     while trial_clock.getTime() < maxTime:
         newPos += mouse.getRel()[0]
+        newPos = min(max(newPos, -100), 100)
         slider.markerPos = newPos
         escape = kb.getKeys(keyList = ['escape'])
         # type: ignore
@@ -711,13 +712,29 @@ if confidence_block:
             "reageren."
             text2.draw()
             win.flip()
+
             auditory_feedback(False)
             core.wait(1)
+
+            conf[t] = "NA"
+            confrt[t] = "NA"
+
             win.flip()
             core.wait(0.6)
         else:
             core.wait(0.6)
+
+            fixation.autoDraw = False
+            left_guide.autoDraw = False
+            right_guide.autoDraw = False
+
             conf[t], confrt[t] = confidence_rating()
+
+            fixation.autoDraw = True
+            left_guide.autoDraw = True
+            right_guide.autoDraw = True
+            win.flip()
+
             core.wait(1)
 
     block_df["R"] = response
