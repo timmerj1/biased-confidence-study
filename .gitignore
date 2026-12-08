@@ -275,6 +275,7 @@ __marimo__/
 *.vsix
 
 trash_script.py
+02_data/data_NL_test.csv
 
 test/
 Desender/
