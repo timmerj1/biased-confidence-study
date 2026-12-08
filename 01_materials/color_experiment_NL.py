@@ -6,7 +6,7 @@
 import numpy as np
 import pandas as pd
 from psychopy import prefs
-prefs.hardware['audioDevice'] = ['HD-Audio Generic: ALC294 Analog (hw:1,0)','Headphones(Realtek(R) Audio)']
+prefs.hardware['audioDevice'] = ['HD-Audio Generic: ALC294 Analog (hw:1,0)','Headphones(Realtek(R) Audio)'] # type: ignore
 from psychopy import core
 import psychopy.sound as sound
 from psychopy.visual import Window
@@ -26,15 +26,15 @@ from sys import exit
 
 cb = np.random.choice([0,1], 2, replace=False) # Counterbalance index
 colors = np.array(["blue", "red"])[cb]
-kleuren = np.array(["BLAUW", "rood"])[cb]
+kleuren = np.array(["blauw", "rood"])[cb]
 color_keys = np.array(["w", "d"]) # not indexed by cb to ensure counterbalancing
 key_dict = dict(zip(color_keys, colors))
 color_polarity = np.array([-1, 1])[cb]
 
 ## Color Values
 
-means = np.array([.026, .05]) # Difference from 0.5, so high red is 0.55, low 
-# high blue is 0.45. Low red is 0.526, low blue is 0.474
+means = np.array([.026, .05]) # Difference from 0.5, so high red is 0.55,
+    # high blue is 0.45. Low red is 0.526, low blue is 0.474.
 stds = np.array([.033, .1]) # standard deviations of the color values
 low_high = np.array(["low", "high"]) # corresponding labels
 
@@ -64,12 +64,16 @@ slider = Slider(win, ticks=(-100,0,100), granularity=1,
                 labels=("Zeker Onjuist", "Onzeker", "Zeker Juist"), 
                 startValue=0, markerColor="White", size=(1, 0.03), labelHeight=0.04, units="height")
 
+intro_slider = Slider(win, ticks=(-100,0,100), granularity=1,
+                labels=("Zeker Onjuist", "Onzeker", "Zeker Juist"), 
+                startValue=0, markerColor="White", size=(1, 0.03), labelHeight=0.04, units="height", pos=(0, -0.1))
+
 mouse = Mouse(visible=False)
 
-def waitClick(max_time = 50):
+def waitClick():
     mouse.clickReset()
     trial_clock.reset()
-    while True and trial_clock.getTime() < max_time:
+    while True:
         buttons = mouse.getPressed()
         escape = kb.getKeys(keyList=['escape'])
         if buttons == None:
@@ -79,18 +83,73 @@ def waitClick(max_time = 50):
         elif len(escape) > 0:
             win.close()
             quit()
-        else:
-            continue
-    if trial_clock.getTime() > max_time:
-        return 1
-    else:
-        return 0
 
 ## Stimuli
 
 ## * Text
 
 font = 'Noto Sans'
+letter_height = 0.03
+
+# Instruction objects
+instruction_top = TextBox2(win, 'Hieronder zie je enkele voorbeelden van '\
+                           'stimuli die je zal zien:', pos=(0, 0.3), 
+                           units='height', alignment='center',
+                           letterHeight=letter_height, font=font)
+
+instruction_midtop = TextBox2(win, 'Welkom bij dit experiment!',
+                              pos=(0, 0.15), units='height' ,alignment='center',
+                              letterHeight=letter_height, font=font)
+
+instruction_midbottom = TextBox2(win, 'In dit experiment zal je gekleurde '\
+                                 'figuren op je scherm te zien krijgen.',
+                                 pos=(0, 0), units='height',
+                                 alignment='center', letterHeight=letter_height,
+                                 font=font)
+
+instruction_bottom = TextBox2(win, f"De taak is om te bepalen of de gemiddelde"\
+                              f" kleur van deze figuren meer {kleuren[0]} of "\
+                              f"{kleuren[1]} is, op een schaal van volledig "\
+                              f"{kleuren[0]} tot volledig {kleuren[1]}.",
+                              pos=(0, -0.14), units='height',
+                              alignment='center', letterHeight=letter_height,
+                              font=font)
+
+timeout_instruction = TextBox2(win, 'Je reactie was te laat.\n Probeer op tijd'\
+                               ' te reageren.', pos=(0,0.07), units='height',
+                               alignment='center', letterHeight=letter_height,
+                               font=font)
+
+continue_text_1 = 'Klik op de linkermuisknop om verder te gaan'
+continue_text_2 = 'Klik op de linkermuisknop om te beginnen met de taak'
+continue_text_3 = 'Klik op de linkermuisknop om te beginnen met het volgende '\
+    'blok'
+
+continue_text = TextBox2(win, continue_text_1, pos=(0,-0.3), units='height', 
+                         alignment='center', letterHeight=letter_height, font=font)
+
+continue_time = 3 # Minimum time per introduction slide in seconds.
+
+left_box_text = f"Links is een verzameling die gemiddeld {kleuren[0]} is:"
+
+right_box_text = f"Rechts is een verzameling die gemiddeld {kleuren[1]} is:"
+
+left_box = TextBox2(win, left_box_text, pos=(-0.25, 0.2), units='height', 
+                    alignment='center', letterHeight=letter_height * 0.75,
+                    size=[0.4, None], font=font)
+
+right_box = TextBox2(win, right_box_text, pos=(0.25, 0.2), units='height',
+                     alignment='center', letterHeight=letter_height * 0.75,
+                     size=[0.4, None], font=font)
+
+# Key guides
+left_guide = TextBox2(win, f"{kleuren[0]} = {color_keys[0].upper()}",
+                      color=colors[0], pos=(-0.5, -0.5), units = "norm", alignment="center", letterHeight=letter_height)
+
+right_guide = TextBox2(win, f"{kleuren[1]} = {color_keys[1].upper()}",
+                       color=colors[1],
+                       pos=(0.5,-0.5), units="norm", alignment="center", 
+                       letterHeight=letter_height)
 
 ## * Colors
 def sample_value(means, stds):
@@ -153,7 +212,7 @@ intro_stim_left = ElementArrayStim(
     elementTex='none',
     elementMask='circle',
     sizes=intro_circle_size,
-    xys=intro_positions + [-0.25, -0.1],
+    xys=intro_positions + [-0.25, 0.05],
     units='height',
     colors=sample([0.5 + color_polarity[0] * 0.026], [0.033])[0],
     colorSpace='rgb1'
@@ -165,23 +224,15 @@ intro_stim_right = ElementArrayStim(
     elementTex='none',
     elementMask='circle',
     sizes=intro_circle_size,
-    xys=intro_positions + [0.25, -0.1],
+    xys=intro_positions + [0.25, 0.05],
     units='height',
     colors=sample([0.5 + color_polarity[1] * 0.026], [0.033])[0],
     colorSpace='rgb1'
 )
 
-## Key guide
-left_guide = TextBox2(win, f"{color_keys[0]} = {kleuren[0]}",
-                      color=colors[0], pos=(-0.5, -0.5), units = "norm", alignment="center", letterHeight=0.05)
-
-right_guide = TextBox2(win, f"{color_keys[1]} = {kleuren[1]}", color=colors[1],
-                      pos=(0.5,-0.5), units="norm", alignment="center", 
-                      letterHeight=0.05)
-
 ## Trial functions
 
-def trial(color_value: list[float], stimulus_time: float = .16, 
+def trial(color_value: list, stimulus_time: float = .16, 
           timeout: float = 1.5):
     global color_keys
 
@@ -247,7 +298,7 @@ def confidence_rating(maxTime = np.inf):
     trial_clock.reset()
 
     while trial_clock.getTime() < maxTime:
-        newPos += mouse.getRel()[0]
+        newPos += mouse.getRel()[0] # type: ignore
         newPos = min(max(newPos, -100), 100)
         slider.markerPos = newPos
         escape = kb.getKeys(keyList = ['escape'])
@@ -310,7 +361,8 @@ def screen_input(question: str):
         win.flip()
     return typed_text
 
-participant_id = screen_input("Participant ID:")
+# participant_id = screen_input("Participant ID:")
+participant_id = 'test'
 
 path = f"../02_data/data_NL_{participant_id}.csv"
 
@@ -353,65 +405,32 @@ block_df = pd.DataFrame(columns=["language", "subjects", "S", "R", "rt",
                                  "mean_value", "std_values",
                                  "mean", "std", "bias", "conf","confrt"])
 
-# Instruction Text Boxes
-
-text1 = TextBox2(win, 'Welkom bij dit experiment!', pos=(0, 0.25), 
-                 units='height' ,alignment='center', letterHeight=0.03, 
-                 font=font)
-
-text2 = TextBox2(win, 'In dit experiment zal je gekleurde figuren op je scherm'\
-                 ' te zien krijgen.', pos=(0, 0.125), units='height',
-                 alignment='center', letterHeight=0.03, font=font)
-
-text3 = TextBox2(win, f'''De taak is om te bepalen of de gemiddelde kleur van
-deze figuren meer {kleuren[0]} of {kleuren[1]} is, op een schaal tussen volledig
-{kleuren[0]} tot volledig {kleuren[1]}.''',
-                 pos=(0, 0), units='height', alignment='center', letterHeight=0.03, font=font)
-
-continue_text = TextBox2(win, 'Klik op de linkermuisknop om verder te gaan.',
-                         pos=(0,-0.3), units='height', alignment='center',
-                         letterHeight=0.03, font=font)
-
-continue_time = 0.5 # Minimum time per introduction slide.
-
-left_box_text = f'Links is een verzameling die gemiddeld {kleuren[0]} is:'
-
-right_box_text = f'Rechts is een verzameling die gemiddeld {kleuren[1]} is:'
-
-left_box = TextBox2(win, left_box_text, pos=(-0.25, 0), units='height', 
-                    alignment='center', letterHeight=0.025, size=[0.4, None],
-                    font=font)
-
-right_box = TextBox2(win, right_box_text, pos=(0.25,0),
-                    units='height', alignment='center', letterHeight=0.025, 
-                    size=[0.4, None], font=font)
 if intro == True:
     # Go through instructions
     ## Slide 1
 
-    text1.draw()
-    text2.draw()
-    text3.draw()
+    instruction_midtop.draw()
+    instruction_midbottom.draw()
     win.flip()
     core.wait(continue_time)
-    text1.draw()
-    text2.draw()
-    text3.draw()
+    instruction_midtop.draw()
+    instruction_midbottom.draw()
     continue_text.draw()
     win.flip()
     waitClick()
 
     ## Slide 2
 
-    text1.text = 'Hieronder zie je enkele voorbeelden van stimuli die je zal' \
-    ' zien:'
-
+    instruction_top.draw()
+    instruction_bottom.draw()
     intro_stim_left.draw()
     intro_stim_right.draw()
     left_box.draw()
     right_box.draw()
     win.flip()
     core.wait(continue_time)
+    instruction_top.draw()
+    instruction_bottom.draw()
     intro_stim_left.draw()
     intro_stim_right.draw()
     left_box.draw()
@@ -422,71 +441,78 @@ if intro == True:
 
     ## Slide 3
 
-    text1.text = f'''Je kan antwoorden met de [{color_keys[0]}]-toets voor 
-{kleuren[0]}, of de [{color_keys[1]}]-toets voor {kleuren[1]}'''
-    left_box.text = f'{kleuren[0]} = {color_keys[0]}'
+    instruction_top.text = f"Je kan antwoorden met de [{color_keys[0].upper()}"\
+        f"]-toets voor {kleuren[0]}, of de [{color_keys[1].upper()}]-toets "\
+        f"voor {kleuren[1]}"
+
+    instruction_bottom.text = 'Zoals je kunt zien is de taak redelijk moeilijk'\
+        ', daarom zullen we starten met enkele oefentrials, om te wennen aan '\
+        'de taak.'
+
+    left_box.pos -= (0, letter_height * 0.75)
+    left_box.text = f"{kleuren[0]} = [{color_keys[0].upper()}]"
     left_box.color = colors[0]
-    right_box.text = f'{kleuren[1]} = {color_keys[1]}'
+    right_box.pos -= (0, letter_height * 0.75)
+    right_box.text = f"{kleuren[1]} = [{color_keys[1].upper()}]"
     right_box.color = colors[1]
 
-    text1.draw()
+
+    instruction_top.draw()
+    instruction_bottom.draw()
+    intro_stim_left.draw()
+    intro_stim_right.draw()
     left_box.draw()
     right_box.draw()
     win.flip()
     core.wait(continue_time)
     continue_text.draw()
-    text1.draw()
+    instruction_top.draw()
+    instruction_bottom.draw()
+    intro_stim_left.draw()
+    intro_stim_right.draw()
     left_box.draw()
     right_box.draw()
     win.flip()
     waitClick()
+
 
     ## Slide 4
 
-    text1.text = 'Zoals je kunt zien is de taak redelijk moeilijk, daarom zullen' \
-    ' we starten met enkele oefentrials, om te wennen aan de taak.'
-    text2.text = 'Je zal twee tonen horen: stijgend als je correct bent, en ' \
-    'dalend als je incorrect bent'
-    text3.text = 'Deze feedback kan je gebruiken om te leren hoe je de taak het' \
-    ' best uit kunt voeren'
+    instruction_midtop.text = 'Je zal twee tonen horen: stijgend als je '\
+        'correct bent, en dalend als je incorrect bent'
+    instruction_midbottom.text = 'Deze feedback kan je gebruiken om te leren '\
+        'hoe je de taak het beste uit kunt voeren'
 
-    text1.draw()
-    text2.draw()
-    text3.draw()
+    instruction_midtop.draw()
+    instruction_midbottom.draw()
     win.flip()
     core.wait(continue_time)
-    text1.draw()
-    text2.draw()
-    text3.draw()
+    instruction_midtop.draw()
+    instruction_midbottom.draw()
     continue_text.draw()
     win.flip()
     waitClick()
-    
+
     ## Slide 5
-    text2.text = 'We gaan nu beginnen met de taak.'
-    text3.text = f'''Houd je linker wijs- en middelvinger op de 
-[{color_keys[0]}] en [{color_keys[1]}] toetsen'''
-
-    text2.draw()
-    text3.draw()
-    continue_text.draw()
-    left_guide.draw()
-    right_guide.draw()
-    win.flip()
     
+    instruction_midtop.text = 'Bereid je voor om te beginnen met de taak.'
+    instruction_midbottom.text = f"Houd je linker wijs- en middelvinger op de "\
+        f"[{color_keys[0].upper()}] en [{color_keys[1].upper()}] toetsen."
 
-    # ## Slide 5
+    continue_text.text = continue_text_2
 
-    # text1.text = 'Je kan antwoorden met de response schaal die je hieronder ziet,' 
-    # text2.text = f'''Door de cursor naar links te bewegen voor {kleuren[0]}, en naar rechts voor {kleuren[1]}.'''
-    # continue_text.text = 'Druk vervolgens op de linkermuisknop om verder te gaan.'
+    instruction_midtop.draw()
+    instruction_midbottom.draw()
+    win.flip()
+    core.wait(continue_time)
+    instruction_midtop.draw()
+    instruction_midbottom.draw()
+    continue_text.draw()
+    win.flip()
+    waitClick()
 
-    # text1.draw()
-    # text2.draw()
-    # slider.draw()
-    # win.flip()
-    # core.wait(continue_time)
-    # confidence_rating([text1, text2, continue_text])
+    continue_text.text = continue_text_1
+
 
 ## Practice staircase blocks
 
@@ -557,9 +583,7 @@ if staircase:
 
             if response[t] == "NA":
                 # please respond in time
-                text2.text = "Je reactie was te laat.\n Probeer op tijd te " \
-                "reageren."
-                text2.draw()
+                timeout_instruction.draw()
                 win.flip()
                 auditory_feedback(False)
                 core.wait(1)
@@ -579,7 +603,7 @@ if staircase:
                 if (t + 1) % 16 == 0:
                     # Check condition matching
                     d_means = means[1] - means[0]
-                    d_acc = hmhv_acc - lmlv_acc
+                    d_acc = hmhv_acc - lmlv_acc # type: ignore
                     matched = abs(d_acc) < 2 / 32
                     means[0] = max(0, min(means[1],
                                           means[0] + (1 / n**0.6) * \
@@ -617,17 +641,14 @@ if staircase:
 
         # Block Summary
 
-        text1.text = f'''Gemiddeld aantal fouten voor {kleuren[0]} was: 
-        {1 - np.mean(correct[S == colors[0]]):.0%}'''
+        instruction_midtop.text = f"Gemiddeld aantal fouten voor {kleuren[0]}"\
+            f" was: {1 - np.mean(correct[S == colors[0]]):.0%}"
         
-        text2.text = f'''Gemiddeld aantal fouten voor {kleuren[1]} was: 
-        {1 - np.mean(correct[S == colors[1]]):.0%}'''
+        instruction_midbottom.text = f"Gemiddeld aantal fouten voor "\
+            f"{kleuren[1]} was: {1 - np.mean(correct[S == colors[1]]):.0%}"
 
-        text3.text = f'''{block_d_acc}'''
-
-        text1.draw()
-        text2.draw()
-        text3.draw()
+        instruction_midtop.draw()
+        instruction_midbottom.draw()
         continue_text.draw()
         win.flip()
 
@@ -635,15 +656,14 @@ if staircase:
             nb_calibration += 1
         elif nb_calibration >= 6:
             ## Something
-            text1.text = 'Haal de proefleider erbij om verder te gaan met het "\
-                "experiment.'
-            text2.text = f'D_ACC: {", ".join(block_d_acc)}'
-            text3.text = 'c, b, Esc'
-            text1.draw()
-            text2.draw()
-            text3.draw()
+            instruction_midtop.text = 'Haal de proefleider erbij om verder te '\
+                'gaan met het experiment. '
+            instruction_midbottom.text = f'D_ACC: {", ".join(block_d_acc)}, '\
+                '(c, b, esc)'
+            instruction_midtop.draw()
+            instruction_midbottom.draw()
             win.flip()
-            core.wait(5)
+            core.wait(10)
             keys = kb.waitKeys(keyList=['c', 'b', 'escape'])
             if keys[-1].name == "b":
                 nb_calibration += 1
@@ -657,6 +677,57 @@ if staircase:
 ## Practice confidence block
 
 if confidence_block:
+    instruction_midtop.text = "In de volgende blokken zul je na enkele trials geen feedback"\
+    " meer ontvangen."
+    instruction_midbottom.text = "In plaats daarvan, zul je op onderstaande schaal aangeven " \
+    "hoe zeker je bent van je keuze."
+
+    instruction_midtop.draw()
+    instruction_midbottom.draw()
+    intro_slider.draw()
+    win.flip()
+    core.wait(continue_time)
+    instruction_midtop.draw()
+    instruction_midbottom.draw()
+    intro_slider.draw()
+    continue_text.draw()
+    win.flip()
+    waitClick()
+
+    instruction_top.text = "Door de muis te bewegen kun je het bolletje naar links en " \
+    "naar rechts bewegen. Door te klikken bevestig je je keuze."
+
+    instruction_midtop.autoDraw = True
+    slider.draw()
+    win.flip()
+    core.wait(0.5)
+    continue_text.autoDraw = True
+    confidence_rating()
+    instruction_midtop.autoDraw = False
+    continue_text.autoDraw = False
+
+    instruction_top.text = "In het komende blok kun je oefenen met de schaal."
+    instruction_midtop.text = f'Eerst maak je een keuze met de "{color_keys[0].upper()}" en'\
+        f' "{color_keys[1].upper()}" toetsen, daarna kun je met de schaal '\
+        f' aangeven hoe zeker je bent van je keuze.'
+    instruction_midbottom.text = f'Houd dus de linker wijs- en middelvinger op de '\
+        f'"{color_keys[0].upper()}" en "{color_keys[1].upper()}" toets, en houd met de rechter'\
+        f' hand de muis vast.'
+    continue_text.text = continue_text_2
+
+    instruction_top.draw()
+    instruction_midtop.draw()
+    instruction_midbottom.draw()
+    win.flip()
+    core.wait(continue_time)
+    instruction_top.draw()
+    instruction_midtop.draw()
+    instruction_midbottom.draw()
+    continue_text.draw()
+    win.flip()
+    waitClick()
+    continue_text.text = continue_text_1
+
     # Create dataframe:
     block_df = pd.DataFrame(columns=["language", "subjects", "S", "R", "rt",
                                     "section", "block", "trial",
@@ -708,9 +779,7 @@ if confidence_block:
         
         if response[t] == "NA":
             # please respond in time
-            text2.text = "Je reactie was te laat.\n Probeer op tijd te " \
-            "reageren."
-            text2.draw()
+            timeout_instruction.draw()
             win.flip()
 
             auditory_feedback(False)
@@ -721,6 +790,7 @@ if confidence_block:
 
             win.flip()
             core.wait(0.6)
+
         else:
             core.wait(0.6)
 
@@ -749,95 +819,28 @@ if confidence_block:
 
     # Block Summary
 
-    text1.text = f'''Gemiddeld aantal fouten voor {kleuren[0]} was: 
-    {1 - np.mean(correct[S == colors[0]]):.0%}'''
+    instruction_midtop.text = f"Het percentage fouten voor {kleuren[0]} was:"\
+        f" {1 - np.mean(correct[S == colors[0]]):.0%}"
         
-    text2.text = f'''Gemiddeld aantal fouten voor {kleuren[1]} was: 
-    {1 - np.mean(correct[S == colors[1]]):.0%}'''
+    instruction_midbottom.text = f"Het percentage fouten voor {kleuren[1]}"\
+        f" was: {1 - np.mean(correct[S == colors[1]]):.0%}"
 
-    text3.text = f'''{block_d_acc}'''
-
-    text1.draw()
-    text2.draw()
-    text3.draw()
+    instruction_midtop.draw()
+    instruction_midbottom.draw()
+    win.flip()
+    core.wait(continue_time)
+    instruction_midtop.draw()
+    instruction_midbottom.draw()
     continue_text.draw()
     win.flip()
-
-
+    waitClick()
 
 ## Experimental blocks
 
 if main:
     b = 0
     while b < nb_testing:
-        # Create dataframe:
-        block_df = pd.DataFrame(columns=["subjects", "S", "R", "rt",
-                                        "section", "block", "trial",
-                                        "mean_value", "std_values",
-                                        "mean", "std", "bias", "conf"])
-        # Fill dataframe with stimulus information:
-        block_df["trial"] = list(range(nt_calibration))
-        block_df["subjects"] = participant_id
-        block_df["section"] = "staircase"
-        block_df["block"] = b
-        index = np.random.binomial(1, 0.5, (2, nt_calibration))
-        LMHV = np.logical_and(index[1], np.logical_not(index[0]))
-        HMLV = np.logical_and(index[0], np.logical_not(index[1]))
-        block_df["mean"] = low_high[index[0]]
-        block_df["std"] = low_high[index[1]]
-        block_df["bias"] = 0.5
-
-        # Sample stimulus type (red/blue) from a binomial
-        color_factor = np.random.binomial(1, 0.5, nt_calibration)
-        polarities = 2 * cb[color_factor] - 1
-        true_keys = color_keys[color_factor]
-        S = block_df["S"] = colors[color_factor]
-
-        mean_value = block_df["mean_values"] = 0.5 + polarities * means[index[0]]
-        std_value = block_df["std_values"] = stds[index[1]]
-
-        color_sample = sample(mean_value, std_value)
-        correct = np.empty(nt_calibration)
-
-        response = pd.Series()
-        rt = pd.Series()
-        conf = pd.Series()
-
-        fixation.autoDraw = True
-        left_guide.autoDraw = True
-        right_guide.autoDraw = True
         
-        win.flip()
-        core.wait(2)
-
-        for t in range(nt_calibration):
-            response[t], rt[t] = trial(color_sample[t])
-            correct[t] = (response[t] == S[t])
-            if t > 5:
-                conf[t] = confidence_rating()
-            else:
-                auditory_feedback(correct[t])
-                conf[t] = pd.NA
-        block_df["R"] = response
-        block_df["rt"] = rt
-        block_df.to_csv(path, mode = "a")
-
-        fixation.autoDraw = False
-        left_guide.autoDraw = False
-        right_guide.autoDraw = False
-
-        # Block Summary
-
-        text1.text = f'''Gemiddeld aantal fouten voor {kleuren[0]} was: 
-        {1 - np.mean(correct[S == colors[0]]):.0%}'''
-        
-        text2.text = f'''Gemiddeld aantal fouten voor {kleuren[1]} was: 
-        {1 - np.mean(correct[S == colors[1]]):.0%}'''
-
-        text1.draw()
-        text2.draw()
-        continue_text.draw()
-        win.flip()
 
         b += 1
 
@@ -845,8 +848,8 @@ if main:
 ## Debriefing
 
 if debrief:
-    text2.text = 'Je bent bij het einde van de taak beland.'
-    text3.text = 'Hartelijk dank voor je participatie!'
+    instruction_midtop.text = 'Je bent bij het einde van de taak beland.'
+    instruction_midbottom.text = 'Hartelijk dank voor je participatie!'
     kb.waitKeys(maxWait=60, keyList=['escape'])
 
 win.close()
