@@ -592,12 +592,14 @@ if staircase:
             else:
                 if lmlv[t]:
                     lmlv_correct = np.append(lmlv_correct, correct[t])[-32:]
-                    block_lmlv_correct = np.append(block_lmlv_correct, correct[t])
+                    block_lmlv_correct = np.append(block_lmlv_correct,
+                                                   correct[t])
                     lmlv_acc = np.mean(lmlv_correct)
 
                 if hmhv[t]:
                     hmhv_correct = np.append(hmhv_correct, correct[t])[-32:]
-                    block_hmhv_correct = np.append(block_hmhv_correct, correct[t])
+                    block_hmhv_correct = np.append(block_hmhv_correct,
+                                                   correct[t])
                     hmhv_acc = np.mean(hmhv_correct)
 
                 if (t + 1) % 16 == 0:
@@ -610,9 +612,6 @@ if staircase:
                                             (d_acc * abs(d_acc) * (1 - matched)\
                                              / 10) * d_means))
                     n += 1
-                    print("Lower Mean :", means[0], "D Acc:", d_acc, "matched :", matched)
-                    print(lmlv_correct)
-                    print(hmhv_correct)
 
                 auditory_feedback(correct[t])
                 core.wait(0.6)
@@ -628,7 +627,6 @@ if staircase:
         block_d_acc = np.append(block_d_acc, block_lmlv_acc - block_hmhv_acc)
         
         block_matched = abs(block_d_acc) < 10
-        print("Block IES Difference: ", block_d_acc)
         
         lmlv_correct_block = np.array([])
         lmlv_rt_block = np.array([])

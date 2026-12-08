@@ -1,6 +1,7 @@
 # 2DSD ####
 # Packages ----
 library(ggplot2)
+library(blmer)
 
 # Simulate data ----
 
