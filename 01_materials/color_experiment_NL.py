@@ -26,7 +26,8 @@ from sys import exit
 
 cb = np.random.choice([0,1], 2, replace=False) # Counterbalance index
 colors = np.array(["blue", "red"])[cb]
-kleuren = np.array(["blauw", "rood"])[cb]
+colors_NL = np.array(["blauw", "rood"])[cb]
+colors_NL_attrib = np.array(["blauwe", "rode"])[cb]
 color_keys = np.array(["w", "d"]) # not indexed by cb to ensure counterbalancing
 key_dict = dict(zip(color_keys, colors))
 color_polarity = np.array([-1, 1])[cb]
@@ -44,9 +45,9 @@ low_high = np.array(["low", "high"]) # corresponding labels
 
 intro = False
 staircase = False
-confidence_block = True
-main = False
-debrief = False
+confidence_block = False
+main = True
+debrief = True
 
 ## Create window
 
@@ -108,9 +109,9 @@ instruction_midbottom = TextBox2(win, 'In dit experiment zal je gekleurde '\
                                  font=font)
 
 instruction_bottom = TextBox2(win, f"De taak is om te bepalen of de gemiddelde"\
-                              f" kleur van deze figuren meer {kleuren[0]} of "\
-                              f"{kleuren[1]} is, op een schaal van volledig "\
-                              f"{kleuren[0]} tot volledig {kleuren[1]}.",
+                              f" kleur van deze figuren meer {colors_NL[0]} of "\
+                              f"{colors_NL[1]} is, op een schaal van volledig "\
+                              f"{colors_NL[0]} tot volledig {colors_NL[1]}.",
                               pos=(0, -0.14), units='height',
                               alignment='center', letterHeight=letter_height,
                               font=font)
@@ -119,6 +120,29 @@ timeout_instruction = TextBox2(win, 'Je reactie was te laat.\n Probeer op tijd'\
                                ' te reageren.', pos=(0,0.07), units='height',
                                alignment='center', letterHeight=letter_height,
                                font=font)
+
+biastext1 = {0.3:
+             f"Tijdens dit blok zijn 70% van de stimuli gemiddeld " \
+                f"{colors_NL[0]}.",
+             0.5:
+             f"Tijdens dit blok zijn 50% van de stimuli gemiddeld " \
+                f"{colors_NL[0]}",
+             0.7:
+             f"Tijdens dit blok zijn 70% van de stimuli gemiddeld " \
+                f"{colors_NL[1]}."}
+
+biastext2 = {0.3:
+             f"Het is waarschijnlijker dat een individuele trial gemiddeld " \
+                f"{colors_NL[0]} is.",
+             0.5:
+             f"Het is even waarschijnlijk dat een individuele trial gemiddeld" \
+                f" {colors_NL[0]} is als dat het gemiddeld {colors_NL[1]} is.",
+             0.7:
+             f"Het is waarschijnlijker dat een individuele trial gemiddeld" \
+                f"{colors_NL[1]} is."}
+
+biastext3 = 'Probeer deze informatie te gebruiken om de juiste beslissingen te' \
+    ' maken'
 
 continue_text_1 = 'Klik op de linkermuisknop om verder te gaan'
 continue_text_2 = 'Klik op de linkermuisknop om te beginnen met de taak'
@@ -130,9 +154,9 @@ continue_text = TextBox2(win, continue_text_1, pos=(0,-0.3), units='height',
 
 continue_time = 3 # Minimum time per introduction slide in seconds.
 
-left_box_text = f"Links is een verzameling die gemiddeld {kleuren[0]} is:"
+left_box_text = f"Links is een verzameling die gemiddeld {colors_NL[0]} is:"
 
-right_box_text = f"Rechts is een verzameling die gemiddeld {kleuren[1]} is:"
+right_box_text = f"Rechts is een verzameling die gemiddeld {colors_NL[1]} is:"
 
 left_box = TextBox2(win, left_box_text, pos=(-0.25, 0.2), units='height', 
                     alignment='center', letterHeight=letter_height * 0.75,
@@ -143,10 +167,10 @@ right_box = TextBox2(win, right_box_text, pos=(0.25, 0.2), units='height',
                      size=[0.4, None], font=font)
 
 # Key guides
-left_guide = TextBox2(win, f"{kleuren[0]} = {color_keys[0].upper()}",
+left_guide = TextBox2(win, f"{colors_NL[0]} = {color_keys[0].upper()}",
                       color=colors[0], pos=(-0.5, -0.5), units = "norm", alignment="center", letterHeight=letter_height)
 
-right_guide = TextBox2(win, f"{kleuren[1]} = {color_keys[1].upper()}",
+right_guide = TextBox2(win, f"{colors_NL[1]} = {color_keys[1].upper()}",
                        color=colors[1],
                        pos=(0.5,-0.5), units="norm", alignment="center", 
                        letterHeight=letter_height)
@@ -389,14 +413,14 @@ if test is True:
     nt_calibration = 64     # Number of trials in each staircase procedure block
     nb_calibration = 1      # Minimum number of staircase procedure blocks
     nt_confidence = 15
-    nt_testing = 1          # Number of trials in each testing block
-    nb_testing = 1          # Number of testing blocks
+    nt_main = 25          # Number of trials in each main block
+    nb_main = 3          # Number of main blocks
 else:
     nt_calibration = 64     # Number of trials in each staircase procedure
     nb_calibration = 3      # Minimum number of staircase procedure blocks
     nt_confidence = 64
-    nt_testing = 64         # Number of trials in each testing block
-    nb_testing = 15         # Number of testing blocks
+    nt_main = 64         # Number of trials in each main block
+    nb_main = 15         # Number of main blocks
 
 ## Introduction
 
@@ -442,18 +466,18 @@ if intro == True:
     ## Slide 3
 
     instruction_top.text = f"Je kan antwoorden met de [{color_keys[0].upper()}"\
-        f"]-toets voor {kleuren[0]}, of de [{color_keys[1].upper()}]-toets "\
-        f"voor {kleuren[1]}"
+        f"]-toets voor {colors_NL[0]}, of de [{color_keys[1].upper()}]-toets "\
+        f"voor {colors_NL[1]}"
 
     instruction_bottom.text = 'Zoals je kunt zien is de taak redelijk moeilijk'\
         ', daarom zullen we starten met enkele oefentrials, om te wennen aan '\
         'de taak.'
 
     left_box.pos -= (0, letter_height * 0.75)
-    left_box.text = f"{kleuren[0]} = [{color_keys[0].upper()}]"
+    left_box.text = f"{colors_NL[0]} = [{color_keys[0].upper()}]"
     left_box.color = colors[0]
     right_box.pos -= (0, letter_height * 0.75)
-    right_box.text = f"{kleuren[1]} = [{color_keys[1].upper()}]"
+    right_box.text = f"{colors_NL[1]} = [{color_keys[1].upper()}]"
     right_box.color = colors[1]
 
 
@@ -512,7 +536,6 @@ if intro == True:
     waitClick()
 
     continue_text.text = continue_text_1
-
 
 ## Practice staircase blocks
 
@@ -639,11 +662,11 @@ if staircase:
 
         # Block Summary
 
-        instruction_midtop.text = f"Gemiddeld aantal fouten voor {kleuren[0]}"\
+        instruction_midtop.text = f"Gemiddeld aantal fouten voor {colors_NL[0]}"\
             f" was: {1 - np.mean(correct[S == colors[0]]):.0%}"
         
         instruction_midbottom.text = f"Gemiddeld aantal fouten voor "\
-            f"{kleuren[1]} was: {1 - np.mean(correct[S == colors[1]]):.0%}"
+            f"{colors_NL[1]} was: {1 - np.mean(correct[S == colors[1]]):.0%}"
 
         instruction_midtop.draw()
         instruction_midbottom.draw()
@@ -738,10 +761,7 @@ if confidence_block:
     block_df["section"] = "confidence_practice"
     block_df["block"] = 0
     
-    index_mean = np.random.binomial(1, 0.5, nt_confidence)
-    index_match = np.random.binomial(1, 0.8, nt_confidence)
-    index = np.array([index_mean,
-                        np.where(index_match, index_mean, 1 - index_mean)])
+    index = np.random.binomial(1, 0.5, (2, nt_confidence))
 
     block_df["mean"] = low_high[index[0]]
     block_df["std"] = low_high[index[1]]
@@ -817,10 +837,10 @@ if confidence_block:
 
     # Block Summary
 
-    instruction_midtop.text = f"Het percentage fouten voor {kleuren[0]} was:"\
+    instruction_midtop.text = f"Het percentage fouten voor {colors_NL[0]} was:"\
         f" {1 - np.mean(correct[S == colors[0]]):.0%}"
         
-    instruction_midbottom.text = f"Het percentage fouten voor {kleuren[1]}"\
+    instruction_midbottom.text = f"Het percentage fouten voor {colors_NL[1]}"\
         f" was: {1 - np.mean(correct[S == colors[1]]):.0%}"
 
     instruction_midtop.draw()
@@ -833,12 +853,193 @@ if confidence_block:
     win.flip()
     waitClick()
 
-## Experimental blocks
+## Main Experimental blocks
 
 if main:
+    ## Instructions
+    # Slide 1
+    instruction_midtop.text = f"Tot nu toe zijn er even veel " \
+        f"{colors_NL_attrib[0]} als {colors_NL_attrib[1]} stimuli voorbij " \
+        f"gekomen."
+    instruction_midbottom.text = 'In de volgende blokken kunnen de proporties ' \
+        'verschillen.'
+    instruction_bottom.text = f"Je krijgt voor elk blok het percentage " \
+        f"{colors_NL_attrib[0]} en {colors_NL_attrib[1]} stimuli te weten, " \
+        f"deze informatie kun je gebruiken in je keuzes."
+
+    instruction_midtop.draw()
+    instruction_midbottom.draw()
+    instruction_bottom.draw()
+    win.flip()
+    core.wait(continue_time)
+    instruction_midtop.draw()
+    instruction_midbottom.draw()
+    instruction_bottom.draw()
+    continue_text.draw()
+    win.flip()
+    waitClick()
+
+    # Slide 2
+    instruction_midtop.text = f"Na de informatie over het percentage " \
+        f"{colors_NL[0]} / {colors_NL[1]}, begint het blok."
+    instruction_midbottom.text = 'Elk blok begint met oefentrials zoals in ' \
+    'de eerste blokken, daarna verdwijnt de feedbacktoon en komt de ' \
+    'schaal terug om aan te geven hoe zeker je bent van je keuze. Er is geen ' \
+    'tijdslimiet voor deze schaal.'
+    instruction_bottom.text = f"Hou weer de linker wijs- en middelvinger op " \
+    f"[{color_keys[0]}] en [{color_keys[1]}], en de rechterhand bij de muis."
+
+    continue_text.text = continue_text_2
+
+    instruction_midtop.draw()
+    instruction_midbottom.draw()
+    instruction_bottom.draw()
+    win.flip()
+    core.wait(continue_time)
+    instruction_midtop.draw()
+    instruction_midbottom.draw()
+    instruction_bottom.draw()
+    continue_text.draw()
+    win.flip()
+    waitClick()
+
+    continue_text.text = continue_text_1
+
+    ## Experimental Blocks
     b = 0
-    while b < nb_testing:
+    bias = np.repeat([0.3, 0.7, 0.5], 5)
+    np.random.shuffle(bias)
+    bias_dict = {0.3: colors[0], 0.5: "none", 0.7: colors[1]}
+
+    while b < nb_main:
+        print(biastext1[bias[b]])
+
+        instruction_midtop.text = biastext1[bias[b]]
+        instruction_midbottom.text = biastext2[bias[b]]
+        instruction_bottom.text = biastext3
         
+        instruction_midtop.draw()
+        instruction_midbottom.draw()
+        instruction_bottom.draw()
+        win.flip()
+        core.wait(continue_time)
+
+        instruction_midtop.draw()
+        instruction_midbottom.draw()
+        instruction_bottom.draw()
+        continue_text.draw()
+        win.flip()
+        waitClick()
+
+        # Create dataframe:
+        block_df = pd.DataFrame(columns=["language", "subjects", "S", "R", "rt",
+                                        "section", "block", "trial",
+                                        "mean_value", "std_value","mean", "std",
+                                        "bias", "conf", "confrt"])
+        # Fill dataframe with stimulus information:
+        block_df["trial"] = list(range(nt_main))
+        block_df["subjects"] = participant_id
+        block_df["language"] = "dutch"
+        block_df["section"] = "main"
+        block_df["block"] = 0
+        
+        index = np.random.binomial(1, 0.5, (2, nt_main))
+
+        block_df["mean"] = low_high[index[0]]
+        block_df["std"] = low_high[index[1]]
+        block_df["bias"] = bias_dict[bias[b]]
+
+        # Sample stimulus type (red/blue) from a binomial
+        color_factor = np.random.binomial(1, bias[b], nt_main)
+        polarities = color_polarity[color_factor]
+        true_keys = color_keys[color_factor]
+        S = block_df["S"] = colors[color_factor]
+
+        mean_value = block_df["mean_value"] = 0.5 + polarities * means[index[0]]
+        std_value = block_df["std_value"] = stds[index[1]]
+
+        color_sample = sample(mean_value, std_value)
+        correct = np.empty(nt_main)
+
+        response = pd.Series()
+        rt = pd.Series()
+        conf = pd.Series()
+        confrt = pd.Series()
+
+        fixation.autoDraw = True
+        left_guide.autoDraw = True
+        right_guide.autoDraw = True
+        
+        win.flip()
+        core.wait(2)
+
+        for t in range(nt_main):
+            response[t], rt[t] = trial(color_sample[t])
+            correct[t] = (response[t] == S[t])
+            
+            if response[t] == "NA":
+                # please respond in time
+                timeout_instruction.draw()
+                win.flip()
+
+                auditory_feedback(False)
+                core.wait(1)
+
+                conf[t] = "NA"
+                confrt[t] = "NA"
+
+                win.flip()
+                core.wait(0.6)
+            elif t < 16:
+                auditory_feedback(correct[t])
+
+                conf[t] = "NA"
+                confrt[t] = "NA"
+
+                core.wait(0.6)
+            else:
+                core.wait(0.6)
+
+                fixation.autoDraw = False
+                left_guide.autoDraw = False
+                right_guide.autoDraw = False
+
+                conf[t], confrt[t] = confidence_rating()
+
+                fixation.autoDraw = True
+                left_guide.autoDraw = True
+                right_guide.autoDraw = True
+                win.flip()
+
+                core.wait(1)
+
+        block_df["R"] = response
+        block_df["rt"] = rt
+        block_df["conf"] = conf
+        block_df["confrt"] = confrt
+        block_df.to_csv(path, mode = "a", header=False, index=False)
+        
+        fixation.autoDraw = False
+        left_guide.autoDraw = False
+        right_guide.autoDraw = False
+
+        # Block Summary
+
+        instruction_midtop.text = f"Het percentage fouten voor {colors_NL[0]} was:" \
+            f" {1 - np.mean(correct[S == colors[0]]):.0%}"
+            
+        instruction_midbottom.text = f"Het percentage fouten voor {colors_NL[1]}"\
+            f" was: {1 - np.mean(correct[S == colors[1]]):.0%}"
+
+        instruction_midtop.draw()
+        instruction_midbottom.draw()
+        win.flip()
+        core.wait(continue_time)
+        instruction_midtop.draw()
+        instruction_midbottom.draw()
+        continue_text.draw()
+        win.flip()
+        waitClick()
 
         b += 1
 
@@ -848,6 +1049,11 @@ if main:
 if debrief:
     instruction_midtop.text = 'Je bent bij het einde van de taak beland.'
     instruction_midbottom.text = 'Hartelijk dank voor je participatie!'
+
+    instruction_midtop.draw()
+    instruction_midbottom.draw()
+    win.flip()
+
     kb.waitKeys(maxWait=60, keyList=['escape'])
 
 win.close()
