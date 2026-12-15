@@ -126,7 +126,7 @@ biastext1 = {0.3:
                 f"{colors_NL[0]}.",
              0.5:
              f"Tijdens dit blok zijn 50% van de stimuli gemiddeld " \
-                f"{colors_NL[0]}",
+                f"{colors_NL[0]}.",
              0.7:
              f"Tijdens dit blok zijn 70% van de stimuli gemiddeld " \
                 f"{colors_NL[1]}."}
@@ -141,8 +141,8 @@ biastext2 = {0.3:
              f"Het is waarschijnlijker dat een individuele trial gemiddeld" \
                 f"{colors_NL[1]} is."}
 
-biastext3 = 'Probeer deze informatie te gebruiken om de juiste beslissingen te' \
-    ' maken'
+biastext3 = 'Probeer deze informatie te gebruiken om de juiste beslissingen ' \
+    'te maken.'
 
 continue_text_1 = 'Klik op de linkermuisknop om verder te gaan'
 continue_text_2 = 'Klik op de linkermuisknop om te beginnen met de taak'
@@ -903,7 +903,7 @@ if main:
     win.flip()
     waitClick()
 
-    continue_text.text = continue_text_1
+    continue_text.text = continue_text_3
 
     ## Experimental Blocks
     b = 0
